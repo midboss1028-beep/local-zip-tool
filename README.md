@@ -1,14 +1,14 @@
-# LocalZip — Offline Folder-to-ZIP Tool
+# LocalZip — Offline File and Folder ZIP Tool
 
 LocalZip creates ZIP archives entirely in your browser, even offline. Your files stay on your device. On macOS, Finder’s built-in Compress command can include hidden files such as `.DS_Store`. LocalZip excludes dotfiles and hidden folders by default and lets you review exactly what goes into the archive.
 
 ## Features
 
 - **Offline processing.** All assets are bundled locally. The browser reads and compresses files without uploading them.
-- **Two ways to import a folder.** Use the folder picker or drag a folder onto the page. Subfolders are included.
+- **Import files or folders.** Choose one or more files with the file picker, use the folder picker to include subfolders, or drag files and folders onto the page.
 - **Preview and filter files.** Search by name or path, select or deselect matching files in bulk, or toggle each file individually. The interface shows the selected file count and total size.
 - **Exclude hidden files.** The default filter skips paths with dot-prefixed names, such as `.DS_Store` and anything under `.git`. Turn off the filter if you want to include them.
-- **Choose ZIP settings.** Set the archive filename, keep or omit the top-level folder, and choose from four compression levels: store (0), fast (1), standard (6), or maximum (9).
+- **Choose ZIP settings.** Set the archive filename, keep or omit the top-level folder when importing one folder, and choose from four compression levels: store (0), fast (1), standard (6), or maximum (9).
 - **See progress and results.** Follow the current file and compression progress. The archive downloads automatically when ready, and LocalZip shows the original and compressed sizes.
 
 ## Project layout
@@ -25,7 +25,7 @@ local-zip-tool/
 
 ### Open locally
 
-Download or clone this repository. Keep the `vendor/` folder next to `index.html`, then open `index.html` in a modern browser. This requires no build step or internet connection.
+Download or clone this repository. Keep the `vendor/` folder next to `index.html`, then open `index.html` in a modern browser. This requires no build step or internet connection. Choose files or a folder, review the selection, then create the ZIP archive.
 
 ### Use a local server (optional)
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LocalZip - 纯本地浏览器文件夹 ZIP 压缩工具</title>
+  <title>LocalZip - 纯本地浏览器 ZIP 压缩工具</title>
   <link rel="stylesheet" href="vendor/tailwind.css">
   <script src="vendor/jszip.min.js"></script>
   <style>
@@ -45,7 +45,7 @@
         </div>
         <div>
           <h1 class="font-bold text-lg text-slate-900 leading-tight">LocalZip</h1>
-          <p class="text-xs text-slate-500">纯本地浏览器文件夹压缩工具 · 零数据上传</p>
+          <p class="text-xs text-slate-500">纯本地浏览器文件压缩工具 · 零数据上传</p>
         </div>
       </div>
       <div class="flex items-center gap-3">
@@ -62,6 +62,7 @@
 
     <!-- Drop Zone -->
     <div id="dropZone" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 sm:p-12 text-center transition-all duration-200 hover:border-blue-400 cursor-pointer relative">
+      <input type="file" id="fileInput" multiple class="hidden" />
       <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden" />
       <div class="max-w-md mx-auto space-y-4">
         <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 mx-auto flex items-center justify-center">
@@ -70,15 +71,18 @@
           </svg>
         </div>
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">拖拽文件夹到此处，或点击选择文件夹</h2>
-          <p class="text-sm text-slate-500 mt-1">自动递归扫描所有子目录并保留原有路径层级，所有文件仅在浏览器内存中处理</p>
+          <h2 class="text-lg font-semibold text-slate-900">拖拽文件或文件夹到此处</h2>
+          <p class="text-sm text-slate-500 mt-1">可选择多个文件，或导入整个文件夹。所有文件均在本机浏览器中处理。</p>
         </div>
         <div class="pt-1">
           <button type="button" id="selectBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 active:bg-blue-800 transition shadow-sm">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
             </svg>
-            选择本地文件夹
+            选择文件夹
+          </button>
+          <button type="button" id="selectFilesBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 active:bg-blue-800 transition shadow-sm">
+            选择文件
           </button>
         </div>
       </div>
@@ -220,6 +224,7 @@
     // State
     let allFiles = []; // { id, file, relativePath, size, isHidden, selected }
     let rootName = 'archive';
+    let hasRootFolder = false;
     let lastBlobUrl = null;
 
     // DOM Elements
@@ -268,7 +273,25 @@
       e.stopPropagation();
       folderInput.click();
     });
-    dropZone.addEventListener('click', () => folderInput.click());
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('selectFilesBtn').addEventListener('click', (event) => {
+      event.stopPropagation();
+      fileInput.click();
+    });
+    dropZone.addEventListener('click', (event) => {
+      if (event.target !== fileInput && event.target !== folderInput) folderInput.click();
+    });
+    fileInput.addEventListener('change', () => {
+      const files = Array.from(fileInput.files);
+      fileInput.value = '';
+      if (!files.length) return;
+      const archiveName = files.length === 1 ? files[0].name : 'archive';
+      loadFilesIntoWorkspace(files.map((file, id) => fileItem(file, id, file.name)), archiveName, false);
+    });
+
+    function fileItem(file, id, relativePath) {
+      return { id, file, relativePath, size: file.size, isHidden: checkIsHidden(relativePath), selected: true };
+    }
 
     // Event: Input folder selected
     folderInput.addEventListener('change', (e) => {
@@ -278,19 +301,8 @@
       const firstPath = files[0].webkitRelativePath || files[0].name;
       rootName = firstPath.includes('/') ? firstPath.split('/')[0] : 'archive';
 
-      const items = files.map((file, idx) => {
-        const relPath = file.webkitRelativePath || file.name;
-        return {
-          id: idx,
-          file,
-          relativePath: relPath,
-          size: file.size,
-          isHidden: checkIsHidden(relPath),
-          selected: true
-        };
-      });
-
-      loadFilesIntoWorkspace(items, rootName);
+      const items = files.map((file, id) => fileItem(file, id, file.webkitRelativePath || file.name));
+      loadFilesIntoWorkspace(items, rootName, firstPath.includes('/'));
       folderInput.value = '';
     });
 
@@ -313,32 +325,32 @@
 
     dropZone.addEventListener('drop', async (e) => {
       const items = e.dataTransfer.items;
-      if (!items || items.length === 0) return;
 
       const entries = [];
-      for (let i = 0; i < items.length; i++) {
+      for (let i = 0; i < (items?.length || 0); i++) {
         const entry = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
         if (entry) entries.push(entry);
       }
 
-      if (entries.length === 0) return;
+      if (entries.length === 0) {
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length) {
+          loadFilesIntoWorkspace(files.map((file, id) => fileItem(file, id, file.name)),
+            files.length === 1 ? files[0].name : 'archive', false);
+        }
+        return;
+      }
 
       const collected = [];
-      let detectedRoot = entries.length === 1 && entries[0].isDirectory ? entries[0].name : 'archive';
+      const singleDirectory = entries.length === 1 && entries[0].isDirectory;
+      const detectedRoot = entries.length === 1 ? entries[0].name : 'archive';
 
       async function traverseEntry(entry, basePath = '') {
         if (entry.isFile) {
           await new Promise((resolve) => {
             entry.file((file) => {
               const relPath = basePath ? `${basePath}/${file.name}` : file.name;
-              collected.push({
-                id: collected.length,
-                file,
-                relativePath: relPath,
-                size: file.size,
-                isHidden: checkIsHidden(relPath),
-                selected: true
-              });
+              collected.push(fileItem(file, collected.length, relPath));
               resolve();
             }, () => resolve());
           });
@@ -363,12 +375,14 @@
       }
 
       if (collected.length > 0) {
-        loadFilesIntoWorkspace(collected, detectedRoot);
+        loadFilesIntoWorkspace(collected, detectedRoot, singleDirectory);
       }
     });
 
     // Load into UI
-    function loadFilesIntoWorkspace(items, detectedRoot) {
+    function loadFilesIntoWorkspace(items, detectedRoot, singleDirectory) {
+      hasRootFolder = singleDirectory;
+      keepRootFolderCheckbox.disabled = !singleDirectory;
       allFiles = items;
       rootName = detectedRoot;
       rootFolderNameEl.textContent = detectedRoot;
@@ -511,19 +525,18 @@
 
       let originalBytes = 0;
 
-      // Add files to JSZip
-      for (const item of selectedFiles) {
-        originalBytes += item.size;
-        let zipPath = item.relativePath;
-
-        if (!keepRoot && zipPath.includes('/')) {
-          zipPath = zipPath.split('/').slice(1).join('/');
+      try {
+        const usedPaths = new Set();
+        for (const item of selectedFiles) {
+          originalBytes += item.size;
+          const zipPath = hasRootFolder && !keepRoot
+            ? item.relativePath.split('/').slice(1).join('/')
+            : item.relativePath;
+          if (usedPaths.has(zipPath)) throw new Error(`重复的文件路径：${zipPath}`);
+          usedPaths.add(zipPath);
+          zip.file(zipPath, item.file);
         }
 
-        zip.file(zipPath, item.file);
-      }
-
-      try {
         const blob = await zip.generateAsync(
           {
             type: 'blob',
