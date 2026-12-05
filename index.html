@@ -525,17 +525,43 @@
       const displayLimit = 500;
       const slice = filtered.slice(0, displayLimit);
 
-      fileListEl.innerHTML = slice.map(item => `
-        <label class="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 cursor-pointer gap-3">
+      const tree = { folders: new Map(), files: [] };
+      for (const item of slice) {
+        const parts = item.relativePath.split('/');
+        const name = parts.pop();
+        let directory = tree;
+        for (const part of parts) {
+          if (!directory.folders.has(part)) {
+            directory.folders.set(part, { folders: new Map(), files: [] });
+          }
+          directory = directory.folders.get(part);
+        }
+        directory.files.push({ item, name });
+      }
+
+      function renderDirectory(directory, depth) {
+        const folders = Array.from(directory.folders, ([name, child]) => `
+          <div style="padding-inline-start: ${16 + depth * 18}px" class="flex items-center gap-2 py-2 text-xs font-semibold bg-slate-50">
+            <span aria-hidden="true">—</span>
+            <span class="truncate">${escapeHtml(name)}</span>
+          </div>
+          ${renderDirectory(child, depth + 1)}
+        `).join('');
+        const files = directory.files.map(({ item, name }) => `
+        <label style="padding-inline-start: ${16 + depth * 18}px" class="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 cursor-pointer gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <input type="checkbox" data-id="${item.id}" ${item.selected ? 'checked' : ''} ${isExcluded(item) ? 'disabled' : ''} class="file-checkbox rounded text-blue-600 focus:ring-blue-500 shrink-0" />
             <span class="truncate font-mono text-xs ${item.selected ? 'text-slate-700' : 'text-slate-400 line-through'}" title="${escapeHtml(item.relativePath)}">
-              ${escapeHtml(item.relativePath)}
+              ${escapeHtml(name)}
             </span>
           </div>
           <span class="text-xs text-slate-400 font-mono shrink-0">${formatBytes(item.size)}</span>
         </label>
-      `).join('') + (filtered.length > displayLimit ? `
+      `).join('');
+        return folders + files;
+      }
+
+      fileListEl.innerHTML = renderDirectory(tree, 0) + (filtered.length > displayLimit ? `
         <div class="px-4 py-3 text-center text-xs text-slate-400 bg-slate-50">
           ${t(`仅显示前 ${displayLimit} 项（共 ${filtered.length} 项）`, `Showing the first ${displayLimit} of ${filtered.length} matches`)}
         </div>
