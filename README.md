@@ -1,5 +1,7 @@
 # LocalZip — 纯本地浏览器文件夹 ZIP 压缩工具
 
+LocalZip creates ZIP archives entirely in your browser, even offline. Your files stay on your device. On macOS, Finder’s built-in Compress command can include hidden files such as .DS_Store. LocalZip excludes hidden files and folders by default and lets you review exactly what goes into the archive.
+
 **LocalZip** 是一款轻量、零依赖构建、完全在用户本地浏览器内存中运行的 Web 端文件夹压缩工具。无需将任何文件上传至服务器，即可快速将本地多层文件夹打包为 `.zip` 压缩包并导出下载。
 
 ---
